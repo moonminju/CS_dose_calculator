@@ -62,6 +62,8 @@ tr.on td{color:var(--acc);font-weight:600}
 .ivs .read{margin-top:12px}
 .ivs .field input{font-size:clamp(28px,5vw,40px)}
 .ivs .chips{margin-top:12px}
+.mixl .amp{font-size:18px;color:light-dark(#0057d9,#6aa8ff)}
+@supports not (color:light-dark(#000,#fff)){.mixl .amp{color:#0057d9}}
 .big{font:600 clamp(32px,6vw,48px)/1.1 Geist,sans-serif;margin:12px 0 6px;color:var(--acc)}
 td{padding-block:7px}
 .foot{color:var(--mute);font-size:14px}
@@ -142,7 +144,7 @@ const D=[
 {id:'dobutamine',n:'Dobutamine',k:'도부타민',u:'mcg/kg/min',r:[1,20],d:5,s:1,amp:[250,5],mix:w=>[w*30,'mg',500],only:1},
 {id:'nitroglycerin',n:'Nitroglycerin',k:'니트로글리세린',u:'mcg/kg/min',r:[0.02,2],d:0.5,s:0.02,mix:[100,'mg',500],tb:[0.2,2,0.2]},
 {id:'nicardipine',n:'Nicardipine',k:'니카르디핀',u:'mcg/kg/min',r:[0.02,1],d:0.5,s:0.02,mix:[50,'mg',250],tb:[0.02,1,0.02]},
-{id:'labetalol',n:'Labetalol',k:'라베탈롤',u:'mcg/kg/min',r:[0.5,30],d:1,s:0.5,mix:[20,'mg',100],tb:[0.5,5,0.5]}
+{id:'labetalol',n:'Labetalol',k:'라베탈롤',u:'mcg/kg/min',r:[0.02,1],d:0.5,s:0.02,mix:[20,'mg',100],tb:[0.02,1,0.02]}
 ];
 const MASS=['mcg/kg/min','mcg/kg/hr','mcg/min','mcg/hr','mg/kg/hr','mg/hr','mg/min'];
 const UNIT=['units/min','units/hr','units/kg/hr','units/kg/min'];
@@ -215,7 +217,7 @@ function mixUpd(d){
     $('mixl').innerHTML=isFinite(need)?`체중 ${num(S.wt)} kg × 30 = ${grp(need)} mg + 총 ${m[2]} mL · <b>${concText(d)}</b> · 1 mL/hr = 1 mcg/kg/min`:'체중 × 30 mg + 총 500 mL · 체중을 입력하세요';
     $('ampf').textContent=`1 amp = ${am} mg / ${av} mL`;
     $('ampr').textContent=isFinite(need)?(whole?whole+' amp':'')+(rest>0?(whole?' + ':'')+num(rest)+' mL':''):'—';
-    $('ampd').textContent=isFinite(need)?`필요량 ${grp(need)} mg = ${num(n)} amp (total 약물 부피 = ${num(n*av)} mL)`:'체중을 입력하세요';
+    $('ampd').innerHTML=isFinite(need)?`필요량 ${grp(need)} mg = <b class="amp">${num(n)} amp</b> (total 약물 부피 = ${num(n*av)} mL)`:'체중을 입력하세요';
   }else $('mixl').innerHTML=`${grp(m[0])} ${m[1]}${d.sub?' ('+d.sub+')':''} + 총 ${m[2]} mL · <b>${concText(d)}</b>`;
 }
 
