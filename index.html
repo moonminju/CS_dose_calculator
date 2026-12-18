@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>흉부외과 약물 용량 계산기</title>
-<meta name="claude:search" content="흉부외과 중환자실에서 쓰는 지속 주입 약물 5종(노르에피네프린, 에피네프린, 바소프레신, 니트로글리세린, 니카르디핀)의 용량을 계산하는 도구. 환자 체중과 약물을 고르면 용량과 주입 속도(mL/hr)를 서로 환산하고 용량별 속도표를 보여 주며, 에피네프린 side injection(IVS) 용량을 mL로 바꿔 준다. 알루미늄 회색 바탕에 주황 강조색. ICU drip calculator, infusion rate calculator.">
+<meta name="claude:search" content="흉부외과 중환자실에서 쓰는 지속 주입 약물 8종(노르에피네프린, 에피네프린, 바소프레신, 도파민, 도부타민, 니트로글리세린, 니카르디핀, 라베탈롤)의 용량을 계산하는 도구. 환자 체중과 약물을 고르면 용량과 주입 속도(mL/hr)를 서로 환산하고 용량별 속도표를 보여 주며, 에피네프린 side injection(IVS) 용량을 mL로 바꿔 주고, 도파민·도부타민은 체중 × 30 mg mix에 필요한 앰플 수와 mL를 계산한다. 알루미늄 회색 바탕에 주황 강조색. ICU drip calculator, infusion rate calculator.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <style>
@@ -12,6 +12,7 @@
 @supports not (color:light-dark(#000,#fff)){:root{--bg:#e9eaec;--card:#fff;--ink:#111214;--mute:#5d6168;--line:#cfd2d6;--warn:#c4001a;--chip:#f4f5f6}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
 .band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
 .wrap{max-width:1240px;margin:0 auto}
@@ -61,6 +62,8 @@ tr.on td{color:var(--acc);font-weight:600}
 .ivs .read{margin-top:12px}
 .ivs .field input{font-size:clamp(28px,5vw,40px)}
 .ivs .chips{margin-top:12px}
+.big{font:600 clamp(32px,6vw,48px)/1.1 Geist,sans-serif;margin:12px 0 6px;color:var(--acc)}
+td{padding-block:7px}
 .foot{color:var(--mute);font-size:14px}
 .foot p{max-width:80ch;margin-bottom:6px}
 @media(max-width:640px){.read{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.eq{display:none}.field{flex-direction:column}.field input,.ivs .field input{font-size:30px}.field select,.field .u{border-left:0;border-top:1px solid var(--line);min-height:40px;justify-content:center;width:100%}}
@@ -78,7 +81,7 @@ tr.on td{color:var(--acc);font-weight:600}
   <div class="head"><h2 id="nm">Norepinephrine</h2><span class="ko" id="ko"></span></div>
   <p class="mixl" id="mixl"></p>
 
-  <div class="read">
+  <div class="read" id="rd">
     <div class="box">
       <label for="dose">용량</label>
       <div class="field"><input id="dose" type="number" inputmode="decimal" step="any"><select id="du" aria-label="용량 단위"></select></div>
@@ -95,9 +98,11 @@ tr.on td{color:var(--acc);font-weight:600}
   <p class="msg" id="msg" role="status"></p>
 
   <div class="grid">
-    <div>
-      <h2>용량별 주입 속도</h2>
-      <div class="scroll"><table><thead><tr><th id="th1">용량</th><th>mL/hr</th><th id="th3">총량</th></tr></thead><tbody id="tb"></tbody></table></div>
+    <div class="ivs" id="amp" hidden>
+      <h2>Mix 계산 (체중 × 30 mg)</h2>
+      <p class="mixl" id="ampf"></p>
+      <p class="mixl" id="ampd"></p>
+      <p class="big" id="ampr"></p>
     </div>
     <div class="ivs" id="ivs" hidden>
       <h2>Epinephrine IVS (side injection)</h2>
@@ -115,7 +120,11 @@ tr.on td{color:var(--acc);font-weight:600}
       </div>
       <div class="chips" id="ichips"></div>
     </div>
-  </div>
+      <div id="tw">
+      <h2>용량별 주입 속도</h2>
+      <div class="scroll"><table><thead><tr><th id="th1">용량</th><th>mL/hr</th><th id="th3">총량</th></tr></thead><tbody id="tb"></tbody></table></div>
+    </div>
+</div>
 </div></main>
 
 <footer class="band foot"><div class="wrap">
@@ -126,18 +135,21 @@ tr.on td{color:var(--acc);font-weight:600}
 <script>
 {
 const D=[
-{id:'norepinephrine',n:'Norepinephrine',k:'노르에피네프린',u:'mcg/kg/min',r:[0.01,0.5],d:0.05,s:0.01,mix:[32,'mg',500]},
-{id:'epinephrine',n:'Epinephrine',k:'에피네프린',u:'mcg/kg/min',r:[0.01,0.3],d:0.03,s:0.01,mix:[3,'mg',50]},
+{id:'norepinephrine',n:'Norepinephrine',k:'노르에피네프린',u:'mcg/kg/min',r:[0.01,0.5],d:0.05,s:0.01,mix:[32,'mg',500],tb:[0.01,0.3,0.01]},
+{id:'epinephrine',n:'Epinephrine',k:'에피네프린',u:'mcg/kg/min',r:[0.01,0.3],d:0.04,s:0.02,mix:[3,'mg',50],tb:[0.02,0.3,0.02]},
 {id:'vasopressin',n:'Vasopressin',k:'바소프레신',u:'units/min',r:[0.01,0.1],d:0.03,s:0.01,mix:[40,'units',100],sub:'20 units × 2 amp'},
-{id:'nitroglycerin',n:'Nitroglycerin',k:'니트로글리세린',u:'mcg/min',r:[5,400],d:20,s:5,mix:[100,'mg',500]},
-{id:'nicardipine',n:'Nicardipine',k:'니카르디핀',u:'mg/hr',r:[2.5,15],d:5,s:0.5,mix:[50,'mg',250]}
+{id:'dopamine',n:'Dopamine',k:'도파민',u:'mcg/kg/min',r:[1,20],d:5,s:1,amp:[200,5],mix:w=>[w*30,'mg',500],only:1},
+{id:'dobutamine',n:'Dobutamine',k:'도부타민',u:'mcg/kg/min',r:[1,20],d:5,s:1,amp:[250,5],mix:w=>[w*30,'mg',500],only:1},
+{id:'nitroglycerin',n:'Nitroglycerin',k:'니트로글리세린',u:'mcg/kg/min',r:[0.02,2],d:0.5,s:0.02,mix:[100,'mg',500],tb:[0.2,2,0.2]},
+{id:'nicardipine',n:'Nicardipine',k:'니카르디핀',u:'mcg/kg/min',r:[0.02,1],d:0.5,s:0.02,mix:[50,'mg',250],tb:[0.02,1,0.02]},
+{id:'labetalol',n:'Labetalol',k:'라베탈롤',u:'mcg/kg/min',r:[0.5,30],d:1,s:0.5,mix:[20,'mg',100],tb:[0.5,5,0.5]}
 ];
 const MASS=['mcg/kg/min','mcg/kg/hr','mcg/min','mcg/hr','mg/kg/hr','mg/hr','mg/min'];
 const UNIT=['units/min','units/hr','units/kg/hr','units/kg/min'];
 const F={mcg:1,mg:1000,units:1};
 const IVS=[10,20,50,100];
 const $=i=>document.getElementById(i);
-const KEY='cts-dose-v2';
+const KEY='cts-dose-v3';
 let S={id:'norepinephrine',wt:70,dose:{},unit:{},ivs:50};
 
 const ui=u=>{const p=u.split('/');return{a:p[0],kg:p.includes('kg'),t:p[p.length-1]}};
@@ -147,7 +159,8 @@ const fromPerMin=(m,u)=>{const x=ui(u);return m/F[x.a]/(x.kg?wt():1)*(x.t==='hr'
 const conv=(v,a,b)=>a===b?v:fromPerMin(perMin(v,a),b);
 const drug=()=>D.find(d=>d.id===S.id)||D[0];
 const unitOf=d=>S.unit[d.id]||d.u;
-const concMin=d=>d.mix[0]*F[d.mix[1]]/d.mix[2];
+const mx=d=>typeof d.mix==='function'?d.mix(wt()):d.mix;
+const concMin=d=>{const m=mx(d);return m[0]*F[m[1]]/m[2]};
 const rateOf=(nat,d)=>perMin(nat,d.u)*60/concMin(d);
 const natOfRate=(r,d)=>fromPerMin(r*concMin(d)/60,d.u);
 
@@ -157,7 +170,7 @@ const grp=n=>n.toLocaleString('ko-KR',{maximumFractionDigits:2});
 const nice=x=>{if(!(x>0))return 1;const m=10**Math.floor(Math.log10(x)),f=x/m;return(f<1.5?1:f<2.25?2:f<3.5?2.5:f<7.5?5:10)*m};
 const fix=v=>+v.toPrecision(10);
 const ticks=(lo,hi,n)=>{const s=nice((hi-lo)/n),o=[];for(let v=Math.ceil(lo/s-1e-9)*s;v<=hi+s*1e-6;v+=s)o.push(fix(v));return o};
-const concText=d=>{const c=d.mix[0]/d.mix[2];return d.mix[1]==='mg'&&c<1?num(c*1000)+' mcg/mL':num(c)+' '+d.mix[1]+'/mL'};
+const concText=d=>{const m=mx(d),c=m[0]/m[2];return !isFinite(c)?'—':m[1]==='mg'&&c<1?num(c*1000)+' mcg/mL':num(c)+' '+m[1]+'/mL'};
 
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 
@@ -168,15 +181,15 @@ function renderList(){
 function renderDrug(){
   const d=drug(),u=unitOf(d),fam=ui(d.u).a==='units'?UNIT:MASS;
   $('nm').textContent=d.n;$('ko').textContent=d.k;
-  $('mixl').innerHTML=`${grp(d.mix[0])} ${d.mix[1]}${d.sub?' ('+d.sub+')':''} + 총 ${d.mix[2]} mL · <b>${concText(d)}</b>`;
   $('du').innerHTML=fam.map(x=>`<option${x===u?' selected':''}>${x}</option>`).join('');
-  $('ivs').hidden=d.id!=='epinephrine';
+  $('ivs').hidden=d.id!=='epinephrine';$('amp').hidden=!d.amp;for(const i of ['rd','msg','tw','mixl'])$(i).hidden=!!d.only;
   if(!(S.dose[d.id]>0))S.dose[d.id]=d.d;
   update();
 }
 
 function update(skip){
-  const d=drug(),u=unitOf(d),nat=S.dose[d.id],kgNeed=ui(d.u).kg||ui(u).kg,a=ui(d.u).a;
+  const d=drug();mixUpd(d);
+  const u=unitOf(d),nat=S.dose[d.id],kgNeed=ui(d.u).kg||ui(u).kg,a=ui(d.u).a;
   const disp=conv(nat,d.u,u),rate=rateOf(nat,d);
   if(skip!=='dose')$('dose').value=isFinite(disp)?num(disp):'';
   if(skip!=='rate')$('rate').value=isFinite(rate)?fr(rate):'';
@@ -187,12 +200,23 @@ function update(skip){
   $('msg').textContent=kgNeed&&!(S.wt>0)?'체중을 입력하세요.':disp>r[1]*1.0001?`일반 최대 용량(${num(r[1])} ${u})을 넘었습니다. 처방을 다시 확인하세요.`:'';
   $('th1').textContent=u;
   $('th3').textContent=a==='units'?'units/hr':'총량 (mg/hr)';
-  const rows=isFinite(r[1])?[...new Set([fix(r[0]),...ticks(r[0],r[1],8).filter(v=>v>r[0]*1.0001)])]:[];
+  const rows=d.tb?Array.from({length:Math.round((d.tb[1]-d.tb[0])/d.tb[2])+1},(_,i)=>conv(fix(d.tb[0]+i*d.tb[2]),d.u,u)):isFinite(r[1])?[...new Set([fix(r[0]),...ticks(r[0],r[1],8).filter(v=>v>r[0]*1.0001)])]:[];
   $('tb').innerHTML=rows.map(v=>{
     const n=conv(v,u,d.u),tm=perMin(n,d.u)*60/(a==='units'?1:1000),on=Math.abs(v-disp)<=Math.abs(disp)*1e-6;
     return`<tr data-v="${v}"${on?' class="on"':''}><td>${num(v)}</td><td>${fr(rateOf(n,d))}</td><td>${num(tm)}</td></tr>`
   }).join('');
   save();
+}
+
+function mixUpd(d){
+  const m=mx(d);
+  if(d.amp){
+    const [am,av]=d.amp,need=m[0],n=need/am,whole=Math.floor(n+1e-9),rest=fix(+((n-whole)*av).toFixed(2));
+    $('mixl').innerHTML=isFinite(need)?`체중 ${num(S.wt)} kg × 30 = ${grp(need)} mg + 총 ${m[2]} mL · <b>${concText(d)}</b> · 1 mL/hr = 1 mcg/kg/min`:'체중 × 30 mg + 총 500 mL · 체중을 입력하세요';
+    $('ampf').textContent=`1 amp = ${am} mg / ${av} mL`;
+    $('ampr').textContent=isFinite(need)?(whole?whole+' amp':'')+(rest>0?(whole?' + ':'')+num(rest)+' mL':''):'—';
+    $('ampd').textContent=isFinite(need)?`필요량 ${grp(need)} mg = ${num(n)} amp (total 약물 부피 = ${num(n*av)} mL)`:'체중을 입력하세요';
+  }else $('mixl').innerHTML=`${grp(m[0])} ${m[1]}${d.sub?' ('+d.sub+')':''} + 총 ${m[2]} mL · <b>${concText(d)}</b>`;
 }
 
 function ivsUpd(skip){
