@@ -20,7 +20,8 @@ h1{font-size:clamp(28px,4.4vw,44px);line-height:1.05;font-weight:600;margin:0;le
 h2{font-size:17px;margin:0 0 10px;font-weight:600}
 p{margin:0}
 .top .wrap{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between}
-.wt{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 14px}
+.wt{display:flex;align-items:center;gap:10px;background:var(--card);border:2px solid light-dark(#e0001b,#ff5a6e);border-radius:14px;padding:8px 14px}
+@supports not (color:light-dark(#000,#fff)){.wt{border-color:#e0001b}}
 .wt label{font-weight:500}
 .wt input{width:5.5ch;font:600 28px/1 Geist,sans-serif;border:0;background:none;color:var(--ink);text-align:right;padding:6px 0}
 .wt span{color:var(--mute)}
@@ -201,11 +202,11 @@ function update(skip){
   const r=d.r.map(v=>conv(v,d.u,u));
   $('msg').textContent=kgNeed&&!(S.wt>0)?'체중을 입력하세요.':disp>r[1]*1.0001?`일반 최대 용량(${num(r[1])} ${u})을 넘었습니다. 처방을 다시 확인하세요.`:'';
   $('th1').textContent=u;
-  $('th3').textContent=a==='units'?'units/hr':'총량 (mg/hr)';
+  const t3=d.id==='vasopressin';$('th3').hidden=!t3;$('th3').textContent='units/hr';
   const rows=d.tb?Array.from({length:Math.round((d.tb[1]-d.tb[0])/d.tb[2])+1},(_,i)=>conv(fix(d.tb[0]+i*d.tb[2]),d.u,u)):isFinite(r[1])?[...new Set([fix(r[0]),...ticks(r[0],r[1],8).filter(v=>v>r[0]*1.0001)])]:[];
   $('tb').innerHTML=rows.map(v=>{
     const n=conv(v,u,d.u),tm=perMin(n,d.u)*60/(a==='units'?1:1000),on=Math.abs(v-disp)<=Math.abs(disp)*1e-6;
-    return`<tr data-v="${v}"${on?' class="on"':''}><td>${num(v)}</td><td>${fr(rateOf(n,d))}</td><td>${num(tm)}</td></tr>`
+    return`<tr data-v="${v}"${on?' class="on"':''}><td>${num(v)}</td><td>${fr(rateOf(n,d))}</td>${t3?`<td>${num(tm)}</td>`:''}</tr>`
   }).join('');
   save();
 }
@@ -217,7 +218,7 @@ function mixUpd(d){
     $('mixl').innerHTML=isFinite(need)?`체중 ${num(S.wt)} kg × 30 = ${grp(need)} mg + 총 ${m[2]} mL · <b>${concText(d)}</b> · 1 mL/hr = 1 mcg/kg/min`:'체중 × 30 mg + 총 500 mL · 체중을 입력하세요';
     $('ampf').textContent=`1 amp = ${am} mg / ${av} mL`;
     $('ampr').textContent=isFinite(need)?(whole?whole+' amp':'')+(rest>0?(whole?' + ':'')+num(rest)+' mL':''):'—';
-    $('ampd').innerHTML=isFinite(need)?`필요량 ${grp(need)} mg = <b class="amp">${num(n)} amp</b> (total 약물 부피 = ${num(n*av)} mL)`:'체중을 입력하세요';
+    $('ampd').innerHTML=isFinite(need)?`필요량 <b class="amp">${grp(need)} mg</b> = <b class="amp">${num(n)} amp</b> (total 약물 부피 = ${num(n*av)} mL)`:'체중을 입력하세요';
   }else $('mixl').innerHTML=`${grp(m[0])} ${m[1]}${d.sub?' ('+d.sub+')':''} + 총 ${m[2]} mL · <b>${concText(d)}</b>`;
 }
 
